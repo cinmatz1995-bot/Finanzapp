@@ -16,6 +16,18 @@
           }
         }
       }
+    },
+    "belege": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "hbelege": {
+      "$hid": {
+        ".read": "auth != null && root.child('households').child($hid).child('members').child(auth.uid).exists()",
+        ".write": "auth != null && root.child('households').child($hid).child('members').child(auth.uid).exists()"
+      }
     }
   }
 }

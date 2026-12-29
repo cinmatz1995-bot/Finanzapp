@@ -46,7 +46,8 @@ nav a:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 <nav id="nav"></nav></div></header>
 
 <style>
-main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 110px}
+#fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:8;box-shadow:0 6px 20px #1240e055;border-radius:99px;padding:12px 20px;font-size:16px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .sp{justify-content:space-between}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
@@ -84,6 +85,7 @@ section+section{margin-top:28px}
 a{color:var(--acc)}
 </style>
 <main id="main"><p class="mut">Lade …</p></main>
+<button id="fab" class="btn p" data-h="kosten" hidden>+ Kosten</button>
 
 <style>
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -285,7 +287,7 @@ function stornieren(r,datum,grund){
 }
 
 /* ---------- Oberfläche: Grundgerüst ---------- */
-function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),4200)}
+function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),4200)}
 function dlg(title,body,acts,wide){
  const ov=document.createElement('div');ov.className='ov';
  ov.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"'+(wide?' style="max-width:980px"':'')+'><h3>'+esc(title)+'</h3><div class="db">'+body+'</div><div class="acts"></div></div>';
@@ -322,6 +324,7 @@ function render(){
  const ar=UI.view.startsWith('h-')?'h':'g',nav=ar==='h'?NAV_H:NAV_G;
  $('#apptitle').textContent=ar==='h'?'Haushalt':'Rechnungen & Termine';
  $('#area').innerHTML=mods().geschaeft&&UI.view!=='willkommen'?'<a href="#start"'+(ar==='g'?' aria-current="page"':'')+'>Kleingewerbe</a><a href="#h-start"'+(ar==='h'?' aria-current="page"':'')+'>Haushalt</a>':'';
+ $('#fab').hidden=UI.view==='willkommen';
  $('#nav').innerHTML=UI.view==='willkommen'?'':nav.map(([k,l])=>'<a href="#'+k+'"'+(k===UI.view?' aria-current="page"':'')+'>'+esc(l)+'</a>').join('');
  if(!loaded){$('#main').innerHTML='<p class="mut">Lade deine Daten …</p>';return}
  const y=window.scrollY;$('#main').innerHTML=V[UI.view]();window.scrollTo(0,y);
@@ -628,7 +631,7 @@ V.ausgaben=()=>{
  const A=Object.values(S.ausg).filter(a=>a.datum.startsWith(y)).sort((a,b)=>b.datum.localeCompare(a.datum));
  const E=Object.values(S.einn).filter(a=>a.datum.startsWith(y)).sort((a,b)=>b.datum.localeCompare(a.datum));
  let h='<section><div class="head"><div><h2>Ausgaben '+y+'</h2><p class="mut" style="margin:6px 0 0">Als Kleinunternehmer trägst du den Bruttobetrag ein (keine Vorsteuer). Belege 8 Jahre aufbewahren.</p></div><div class="row"><label style="width:auto">Jahr<select data-a="aYear">'+yrs.map(x=>'<option'+(x===y?' selected':'')+'>'+x+'</option>').join('')+'</select></label><button class="btn p" data-a="aNew">+ Ausgabe</button></div></div>';
- h+=A.length?'<table class="stack"><thead><tr><th>Datum</th><th>Beschreibung</th><th>Kategorie</th><th>Beleg</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+A.map(a=>'<tr><td>'+fd(a.datum)+'</td><td>'+esc(a.text)+(a.src==='sumup'?' <span class="chip">SumUp</span>':'')+'</td><td>'+esc(katName(a.kat))+'</td><td>'+esc(a.beleg||'')+'</td><td class="n">'+fe(a.betrag)+'</td><td><button class="btn s" data-a="aEdit" data-id="'+a.id+'">bearbeiten</button></td></tr>').join('')+'<tr><td></td><td><b>Summe</b></td><td></td><td></td><td class="n"><b>'+fe(A.reduce((s,a)=>s+a.betrag,0))+'</b></td><td></td></tr></tbody></table>':'<div class="empty">Keine Ausgaben in '+y+'.</div>';
+ h+=A.length?'<table class="stack"><thead><tr><th>Datum</th><th>Beschreibung</th><th>Kategorie</th><th>Beleg</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+A.map(a=>'<tr><td>'+fd(a.datum)+'</td><td>'+esc(a.text)+(a.src==='sumup'?' <span class="chip">SumUp</span>':'')+'</td><td>'+esc(katName(a.kat))+'</td><td>'+(a.belegId?'<button class="btn s" data-h="belegShow" data-b="'+esc(a.belegId)+'">ansehen</button> ':'')+esc(a.beleg||'')+'</td><td class="n">'+fe(a.betrag)+'</td><td><button class="btn s" data-a="aEdit" data-id="'+a.id+'">bearbeiten</button></td></tr>').join('')+'<tr><td></td><td><b>Summe</b></td><td></td><td></td><td class="n"><b>'+fe(A.reduce((s,a)=>s+a.betrag,0))+'</b></td><td></td></tr></tbody></table>':'<div class="empty">Keine Ausgaben in '+y+'.</div>';
  h+='</section><section><div class="head"><div><h3>Weitere Einnahmen ohne eigene Rechnung</h3><p class="mut" style="margin:6px 0 0">Z. B. Kartenzahlungen über SumUp vor Ort oder Barverkäufe mit Quittung.</p></div><button class="btn" data-a="eNew">+ Einnahme</button></div>';
  h+=E.length?'<table class="stack"><thead><tr><th>Datum</th><th>Beschreibung</th><th>Zahlungsart</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+E.map(a=>'<tr><td>'+fd(a.datum)+'</td><td>'+esc(a.text)+(a.src==='sumup'?' <span class="chip">SumUp</span>':'')+'</td><td>'+esc(a.zahlart||'')+'</td><td class="n">'+fe(a.betrag)+'</td><td><button class="btn s" data-a="eEdit" data-id="'+a.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Keine weiteren Einnahmen in '+y+'.</div>';
  return h+'</section>';
@@ -938,7 +941,7 @@ V['h-einkauf']=()=>{
  const all=Object.values(H.einkauf),open=all.filter(i=>!i.ok).sort((a,b)=>(a.laden||'').localeCompare(b.laden||'')||(a.ts||0)-(b.ts||0)),done=all.filter(i=>i.ok);
  const laeden=[...new Set(['Supermarkt','Drogerie','Futterhandel','Baumarkt',...all.map(i=>i.laden).filter(Boolean)])];
  const sugg=[...new Set(all.map(i=>i.text))].slice(0,200);
- let h='<section>'+hState_()+hHead('Einkaufsliste',open.length+' offen · live für euch beide');
+ let h='<section>'+hState_()+hHead('Einkaufsliste',open.length+' offen · live für euch beide','<button class="btn" data-h="ekShare"'+(open.length?'':' disabled')+'>In WhatsApp teilen</button>');
  h+='<form id="hEink" class="row" style="margin-bottom:16px;align-items:flex-end"><label style="flex:3 1 200px">Was<input name="text" list="ekSugg" placeholder="z. B. Milch" autocomplete="off"></label><label style="flex:1 1 90px">Menge<input name="menge" placeholder="2"></label><label style="flex:2 1 140px">Laden<input name="laden" list="ekLaden" value="'+esc(UI.ekLaden||'')+'"></label><button class="btn p" type="submit">Hinzufügen</button><datalist id="ekSugg">'+sugg.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist><datalist id="ekLaden">'+laeden.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></form>';
  if(!open.length)h+='<div class="empty">Alles eingekauft.</div>';
  let last=null;open.forEach(i=>{if((i.laden||'')!==last){last=i.laden||'';h+='<h3 style="font-size:15px;color:var(--mut);margin:14px 0 4px">'+esc(last||'Ohne Laden')+'</h3>'}h+=ekRow(i)});
@@ -1019,7 +1022,7 @@ V['h-konto']=()=>{
  h+='<div class="row sp" style="margin-bottom:12px"><div class="row"><button class="btn" data-h="hPrev" aria-label="Vormonat">‹</button><b style="min-width:150px;text-align:center">'+ymName(ym)+'</b><button class="btn" data-h="hNext" aria-label="Nächster Monat">›</button></div><span class="mut">Eingang '+fe(ein)+' · Ausgang '+fe(aus)+'</span></div>';
  h+='<div class="grid" style="margin-bottom:16px">'+people().map(u=>{const s=+soll[u]||0,i=einIst(ym,u);return '<div class="zone kpi"><span>Einzahlung '+esc(pn(u))+'</span><b>'+fe(i)+'</b>'+(s?bar(i,s,i<s&&ym<today().slice(0,7))+'<span>Soll '+fe(s)+(i>=s?' – erledigt':'')+'</span>':'<span>Kein Soll festgelegt</span>')+'</div>'}).join('')+'</div>';
  if(UI.kImp)h+=kImpBox();
- h+=L.length?'<table class="stack"><thead><tr><th>Datum</th><th>Text</th><th>Kategorie</th><th>Person</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+L.map(b=>'<tr><td>'+fd(b.datum)+'</td><td>'+esc(b.text)+(b.partner?'<div class="mut">'+esc(b.partner)+'</div>':'')+'</td><td>'+(b.betrag<0?'<select data-hc="bkat" data-id="'+b.id+'" aria-label="Kategorie" style="min-height:36px;padding:4px 6px">'+katOpts().map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===(b.kat||'')?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>':(b.art==='einzahlung'?'<span class="chip ok">Einzahlung</span>':'<span class="chip">Einnahme</span>'))+'</td><td>'+(b.betrag>0?'<select data-hc="bper" data-id="'+b.id+'" aria-label="Person" style="min-height:36px;padding:4px 6px"><option value="">–</option>'+people().map(u=>'<option value="'+u+'"'+(b.person===u?' selected':'')+'>'+esc(pn(u))+'</option>').join('')+'</select>':'')+'</td><td class="n" style="color:'+(b.betrag<0?'inherit':'var(--ok)')+'">'+fe(b.betrag)+'</td><td><button class="btn s" data-h="kEdit" data-id="'+b.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Keine Buchungen in '+ymName(ym)+'.</div>';
+ h+=L.length?'<table class="stack"><thead><tr><th>Datum</th><th>Text</th><th>Kategorie</th><th>Person</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+L.map(b=>'<tr><td>'+fd(b.datum)+'</td><td>'+esc(b.text)+(b.partner?'<div class="mut">'+esc(b.partner)+'</div>':'')+(b.belegId?' <button class="btn s" data-h="belegShow" data-b="'+esc(b.belegId)+'">Beleg</button>':'')+'</td><td>'+(b.betrag<0?'<select data-hc="bkat" data-id="'+b.id+'" aria-label="Kategorie" style="min-height:36px;padding:4px 6px">'+katOpts().map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===(b.kat||'')?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>':(b.art==='einzahlung'?'<span class="chip ok">Einzahlung</span>':'<span class="chip">Einnahme</span>'))+'</td><td>'+(b.betrag>0?'<select data-hc="bper" data-id="'+b.id+'" aria-label="Person" style="min-height:36px;padding:4px 6px"><option value="">–</option>'+people().map(u=>'<option value="'+u+'"'+(b.person===u?' selected':'')+'>'+esc(pn(u))+'</option>').join('')+'</select>':'')+'</td><td class="n" style="color:'+(b.betrag<0?'inherit':'var(--ok)')+'">'+fe(b.betrag)+'</td><td><button class="btn s" data-h="kEdit" data-id="'+b.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Keine Buchungen in '+ymName(ym)+'.</div>';
  return h+'</section>';
 };
 function kDlg(b){
@@ -1081,7 +1084,7 @@ V['h-auslagen']=()=>{
  const sal=auslSaldo(),L=Object.values(H.ausl).sort((a,b)=>b.datum.localeCompare(a.datum));
  let h='<section>'+hState_()+hHead('Auslagen zwischen euch','Wer hat privat etwas für den Haushalt oder für den anderen bezahlt?','<button class="btn" data-h="auGl"'+(Math.abs(sal)<0.005?' disabled':'')+'>Ausgleich erfassen</button><button class="btn p" data-h="auNew">+ Auslage</button>');
  h+='<div class="zone kpi" style="margin-bottom:16px"><span>Stand</span><b>'+esc(saldoText(sal))+'</b></div>';
- h+=L.length?'<table class="stack"><thead><tr><th>Datum</th><th>Wofür</th><th>Bezahlt von</th><th>Aufteilung</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+L.map(a=>'<tr><td>'+fd(a.datum)+'</td><td>'+(a.typ==='ausgleich'?'<span class="chip ok">Ausgleich</span> ':'')+esc(a.text)+(a.kat?'<div class="mut">'+esc(katN(a.kat))+'</div>':'')+'</td><td>'+esc(pn(a.von))+(a.typ==='ausgleich'?' → '+esc(pn(a.an)):'')+'</td><td>'+(a.typ==='ausgleich'?'':a.auft==='voll'?'nur für '+esc(pn(people().find(u=>u!==a.von))):'eigener Anteil '+(+a.eigen||50)+' %')+'</td><td class="n">'+fe(a.betrag)+'</td><td><button class="btn s" data-h="auEdit" data-id="'+a.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Noch keine Auslagen. Beispiel: Lothar zahlt den Wocheneinkauf mit seiner Karte → 50/50.</div>';
+ h+=L.length?'<table class="stack"><thead><tr><th>Datum</th><th>Wofür</th><th>Bezahlt von</th><th>Aufteilung</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+L.map(a=>'<tr><td>'+fd(a.datum)+'</td><td>'+(a.typ==='ausgleich'?'<span class="chip ok">Ausgleich</span> ':'')+esc(a.text)+(a.kat?'<div class="mut">'+esc(katN(a.kat))+'</div>':'')+(a.belegId?' <button class="btn s" data-h="belegShow" data-b="'+esc(a.belegId)+'">Beleg</button>':'')+'</td><td>'+esc(pn(a.von))+(a.typ==='ausgleich'?' → '+esc(pn(a.an)):'')+'</td><td>'+(a.typ==='ausgleich'?'':a.auft==='voll'?'nur für '+esc(pn(people().find(u=>u!==a.von))):'eigener Anteil '+(+a.eigen||50)+' %')+'</td><td class="n">'+fe(a.betrag)+'</td><td><button class="btn s" data-h="auEdit" data-id="'+a.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Noch keine Auslagen. Beispiel: Lothar zahlt den Wocheneinkauf mit seiner Karte → 50/50.</div>';
  return h+'</section>';
 };
 function auDlg(a){const isNew=!a;a=a||{id:uid(),typ:'auslage',datum:today(),text:'',betrag:'',von:me(),auft:'teilen',eigen:50,kat:''};
@@ -1131,6 +1134,78 @@ function regelDlg(){dlg('Neue Regel','<div class="fg">'+inp('wort','Stichwort (z
 const isFresh=()=>!cfg&&!S.set.welcomed&&!S.set.inhaber&&!COLS.some(c=>Object.keys(S[c]).length);
 V.willkommen=()=>'<section style="max-width:760px"><h2>Willkommen!</h2><p>Wofür nutzt du die App auf diesem Gerät?</p><div class="g2"><div class="zone"><b>Kleingewerbe und Haushalt</b><p class="mut">Rechnungen, Kunden, Steuer – und optional euer gemeinsamer Haushalt.</p><button class="btn p" data-h="wG">Los geht\'s</button></div><div class="zone"><b>Nur den gemeinsamen Haushalt</b><p class="mut">Du hast Zugangsdaten und einen Einladungscode bekommen.</p><button class="btn" data-h="wH">Haushalt beitreten</button></div></div></section>';
 
+/* ---------- Einkaufsliste teilen ---------- */
+function ekShare(){
+ const open=Object.values(H.einkauf).filter(i=>!i.ok).sort((a,b)=>(a.laden||'').localeCompare(b.laden||'')||(a.ts||0)-(b.ts||0));
+ if(!open.length){toast('Die Liste ist leer.');return}
+ let t='Einkaufsliste ('+fd(today())+')',last=null;
+ open.forEach(i=>{if((i.laden||'')!==last){last=i.laden||'';t+='\n\n'+(last||'Allgemein')+':'}t+='\n• '+i.text+(i.menge?' ('+i.menge+')':'')});
+ if(APP_URL)t+='\n\nAbhaken in der App: '+APP_URL+'#h-einkauf';
+ if(navigator.share&&/iPhone|iPad|Android/i.test(navigator.userAgent))navigator.share({text:t}).catch(()=>{});
+ else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener');
+}
+
+/* ---------- Belege ---------- */
+const belegPath=(sc,id)=>sc==='h'?'hbelege/'+hid()+'/'+id:'belege/'+cfg.uid+'/'+id;
+async function prepBeleg(file){
+ if(/^image\//.test(file.type)){
+  let img;try{img=await createImageBitmap(file)}catch(e){img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Das Bild kann nicht gelesen werden (Format?). Bitte als JPG/PNG oder Screenshot anhängen.'));i.src=URL.createObjectURL(file)})}
+  const w=img.width,hh=img.height,sc=Math.min(1,1600/Math.max(w,hh)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(hh*sc);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+  return {name:(file.name||'beleg').replace(/\.[^.]+$/,'')+'.jpg',type:'image/jpeg',data:c.toDataURL('image/jpeg',0.72)};
+ }
+ if(file.type==='application/pdf'||/\.pdf$/i.test(file.name||'')){
+  if(file.size>900000)throw new Error('Das PDF ist zu groß (höchstens ca. 900 KB). Bitte stattdessen ein Foto oder einen Screenshot anhängen.');
+  const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error('PDF kann nicht gelesen werden.'));r.readAsDataURL(file)});
+  return {name:file.name||'beleg.pdf',type:'application/pdf',data:String(data).replace(/^data:[^;,]*/,'data:application/pdf')};
+ }
+ throw new Error('Bitte ein Foto oder ein PDF wählen.');
+}
+function storeBeleg(sc,b){const id=uid();outbox.push({a:belegPath(sc,id),v:{...b,ts:Date.now()}});saveOut();flush();return sc+':'+id}
+const dataBlob=d=>{const [m,b64]=d.split(',');const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:m.slice(5).split(';')[0]})};
+async function showBeleg(ref){
+ if(!cfg)throw new Error('Belege gibt es nur mit eingerichtetem Sync.');
+ const [sc,id]=String(ref).split(':');if(!id||(sc==='h'&&!hid()))throw new Error('Beleg nicht verfügbar.');
+ const path=belegPath(sc,id);let b=null;const o=outbox.find(x=>x.a===path);if(o)b=o.v;
+ if(!b){toast('Lade Beleg …');const r=await fetch(await absUrl(path));if(r.ok)b=await r.json()}
+ if(!b||typeof b.data!=='string'||!/^data:(image\/(jpeg|png|webp)|application\/pdf)[;,]/.test(b.data))throw new Error('Beleg nicht gefunden.');
+ const fn=safeName(b.name||'Beleg')||'Beleg';
+ if(b.type==='application/pdf'){save(/\.pdf$/i.test(fn)?fn:fn+'.pdf',dataBlob(b.data));return}
+ dlg('Beleg','<img src="'+esc(b.data)+'" alt="Beleg" style="max-width:100%;border-radius:8px;display:block">',[{l:'Herunterladen',fn:()=>{save(/\.jpe?g$/i.test(fn)?fn:fn+'.jpg',dataBlob(b.data));return false}}],true);
+}
+
+/* ---------- Kosten schnell erfassen ---------- */
+function kostenDlg(pre){
+ pre=pre||{};const opts=[];
+ if(hasHH()){opts.push(['konto','Gemeinschaftskonto']);opts.push(['ich','Ich privat – für den Haushalt']);if(other())opts.push(['partner',pn(other())+' privat – für den Haushalt'])}
+ if(mods().geschaeft)opts.push(['geschaeft','Kleingewerbe (Betriebsausgabe)']);
+ if(!opts.length){toast('Richte zuerst den Haushalt ein (Haushalt → Übersicht).');return}
+ const def=pre.ziel||(mods().geschaeft&&!UI.view.startsWith('h-')?'geschaeft':opts[0][0]);
+ const katHtml=z=>z==='geschaeft'?sel('kat','Kategorie',KAT.map(k=>[k[0],k[1]]),'sonst',true):sel('kat','Kategorie',katOpts(),'',true);
+ const b='<div class="fg">'+inp('betrag','Betrag €','','text',{a:'inputmode="decimal" style="font-size:22px"'})+inp('datum','Datum',today(),'date')+inp('text','Wofür','','text',{w:1})+sel('ziel','Bezahlt von / gehört zu',opts,def,true)+'<div class="w" id="kk">'+katHtml(def)+'</div><div class="w" id="kauft"'+(def==='ich'||def==='partner'?'':' hidden')+'>'+sel('auft','Aufteilung',[['teilen','50 / 50 – für uns beide'],['voll','komplett für den anderen']],'teilen',true)+'</div><label class="w">Beleg (optional – Foto oder PDF)<input type="file" name="beleg" accept="image/*,application/pdf"></label>'+(pre.file?'<p class="w mut" style="margin:0">Angehängt: <b>'+esc(pre.file.name||'Beleg')+'</b> (aus WhatsApp geteilt)</p>':'')+'</div>'+(!cfg?'<p class="mut">Hinweis: Belege lassen sich nur mit eingerichtetem Sync speichern. Den Betrag kannst du trotzdem eintragen.</p>':'');
+ const ov=dlg('Kosten erfassen',b,[{l:'Speichern',c:'p',fn:async ov=>{
+  const v=Math.abs(pnum(fv(ov,'betrag')));if(!v)throw new Error('Bitte einen Betrag eingeben.');
+  const z=fv(ov,'ziel'),d=fv(ov,'datum')||today(),t=fv(ov,'text')||'Ausgabe',kat=fv(ov,'kat');
+  const file=(ov.querySelector('[name=beleg]').files||[])[0]||pre.file;let bel='';
+  if(file){if(!cfg)throw new Error('Belege lassen sich nur mit Sync speichern – bitte den Beleg entfernen oder zuerst den Sync einrichten.');bel=storeBeleg(z==='geschaeft'?'u':'h',await prepBeleg(file))}
+  if(z==='geschaeft'){put('ausg',{id:uid(),datum:d,betrag:v,text:t,kat:kat||'sonst',beleg:'',belegId:bel,src:'app'});UI.aYear=d.slice(0,4)}
+  else if(z==='konto')hPut('konto',{id:uid(),datum:d,betrag:-v,art:'ausgabe',text:t,partner:'',kat,person:'',src:'hand',belegId:bel});
+  else{const au=fv(ov,'auft');hPut('ausl',{id:uid(),typ:'auslage',datum:d,text:t,betrag:v,von:z==='ich'?me():other(),auft:au==='voll'?'voll':'teilen',eigen:au==='voll'?0:50,kat,belegId:bel})}
+  toast(fe(v)+' gespeichert'+(bel?' – mit Beleg':''));soft();
+ }}]);
+ ov.querySelector('[name=ziel]').onchange=e=>{const z=e.target.value;ov.querySelector('#kk').innerHTML=katHtml(z);ov.querySelector('#kauft').hidden=!(z==='ich'||z==='partner')};
+}
+async function inbox(){
+ try{if(!('caches' in window))return;const c=await caches.open('share-inbox');const ks=await c.keys();if(!ks.length)return;
+  const r=await c.match(ks[0]);const blob=await r.blob();const name=decodeURIComponent(r.headers.get('X-Name')||'beleg');
+  for(const k of ks)await c.delete(k);
+  kostenDlg({file:new File([blob],name,{type:blob.type||r.headers.get('Content-Type')||''})});
+  if(ks.length>1)toast('Es wurde nur die erste Datei übernommen.');
+ }catch(e){toast('Geteilte Datei konnte nicht gelesen werden.')}
+}
+function checkInbox(){if(location.hash==='#beleg'){location.replace('#'+(mods().geschaeft?'start':'h-start'));setTimeout(inbox,300)}}
+addEventListener('hashchange',checkInbox);
+
 /* ---------- Haushalt-Ereignisse ---------- */
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-h]');if(!t)return;
@@ -1151,6 +1226,7 @@ document.addEventListener('click',e=>{
   auNew:()=>auDlg(null),auEdit:()=>auDlg(H.ausl[id]),auGl:auGlDlg,
   spNew:()=>spDlg(null),spEdit:()=>spDlg(H.spar[id]),spIn:()=>spInDlg(H.spar[id]),
   rNew2:regelDlg,rDel:()=>{hDel('regeln',id);hSoft()},
+  ekShare:ekShare,kosten:()=>kostenDlg(),belegShow:()=>{showBeleg(t.dataset.b).catch(x=>toast(x.message))},
   copyCode:async()=>{const c=hid()+'.'+(H.meta.secret||'');try{await navigator.clipboard.writeText(c);toast('Code kopiert')}catch(x){toast('Bitte den Code markieren und kopieren.')}}
  };
  if(act[a]){if(t.type!=='checkbox')e.preventDefault();try{act[a]()}catch(x){toast(x.message||String(x))}}
@@ -1232,8 +1308,8 @@ loadLocal();hLoadLocal();loaded=true;setInfo();render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.hash)location.hash=e.data.hash});
 (async()=>{
- if(cfg){const ok=await pull();if(hid())hStream();soft();if(ok)afterLoad();else{if(pendingAsk().length&&['','#','#start'].includes(location.hash))location.hash='nachfragen';setTimeout(tick,500)}}
- else afterLoad();
+ if(cfg){const ok=await pull();if(hid())hStream();soft();checkInbox();if(ok)afterLoad();else{if(pendingAsk().length&&['','#','#start'].includes(location.hash))location.hash='nachfragen';setTimeout(tick,500)}}
+ else{afterLoad();checkInbox()}
  render();
 })();
 }

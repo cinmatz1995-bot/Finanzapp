@@ -38,14 +38,15 @@ In der bisherigen App: **Einstellungen → Datensicherung → „Sicherung herun
 - Dein Kleingewerbe liegt unter `users/<deine ID>`. Darauf hat nur dein eigener Login Zugriff, dein Mann auch nicht.
 - Der Haushalt liegt unter `households/…`. Lesen und schreiben dürfen dort nur Mitglieder. Mitglied wird man nur mit dem Einladungscode.
 
-**Du hast die Regeln schon einmal eingetragen?** Dann ersetze sie bitte durch die neue Fassung aus diesem ZIP, sonst lässt sich kein Haushalt anlegen.
+**Du hast die Regeln schon einmal eingetragen?** Dann ersetze sie bitte durch die neue Fassung aus diesem ZIP. Sonst lassen sich kein Haushalt anlegen und keine Belege speichern.
+- Belege (Fotos und PDFs) liegen getrennt: deine geschäftlichen unter `belege/<deine ID>`, die des Haushalts unter `hbelege/…`. Die des Haushalts können nur Mitglieder sehen.
 
 ## 3 – App ins Internet stellen
 
 **Variante A – GitHub Pages (einfach, ohne Programme)**
 1. Mit deinem privaten GitHub-Konto: **„+“ → New repository**, Name z. B. `rechnungen`, Sichtbarkeit **Public**.
    Das Repository ist öffentlich, aber darin liegt nur der Programmcode, keine Daten und keine Zugangsdaten.
-2. **„uploading an existing file“** → die entpackten Dateien hineinziehen (`index.html`, `manifest.webmanifest`, `sw.js`, die drei PNG-Bilder) → **Commit changes**.
+2. **„uploading an existing file“** → die **entpackten einzelnen Dateien** hineinziehen, nicht die ZIP-Datei: `index.html`, `manifest.webmanifest`, `sw.js` und die drei PNG-Bilder → **Commit changes**. Gleichnamige Dateien werden dabei ersetzt.
 3. **Settings → Pages → „Deploy from a branch“ → main / (root)** → Save.
 4. Nach 1–2 Minuten läuft die App unter `https://<dein-name>.github.io/rechnungen/`.
 
@@ -74,6 +75,19 @@ Für eine neue Version lädst du einfach die neue `index.html` hoch und ersetzt 
 - **Android (Chrome):** Menü → **„App installieren“**.
 
 ---
+
+## Neu: Kosten, Belege und WhatsApp
+
+- **„+ Kosten“** (der runde Knopf unten rechts, auf jeder Seite): Betrag und Zweck eintragen, dann wählen, wohin die Ausgabe gehört:
+  - **Gemeinschaftskonto**
+  - **ich privat** oder **dein Mann privat** (wird zur Auslage, standardmäßig 50/50)
+  - **Kleingewerbe** (Betriebsausgabe)
+
+  Einen Beleg anzuhängen ist freiwillig.
+- **Rechnung aus WhatsApp übernehmen (Android):** Foto oder PDF im Chat öffnen → **Teilen → „Rechnungen“** → die App öffnet sich mit dem Beleg im Kosten-Fenster. Das klappt, sobald die App installiert ist (Schritt 6). Nach einem Update einmal neu installieren oder öffnen, damit sie in der Teilen-Liste erscheint.
+- **iPhone:** Apple erlaubt Web-Apps nicht, in der Teilen-Liste zu erscheinen. Speichere das Bild aus WhatsApp in Fotos und wähle es unter „+ Kosten“ → **Beleg** aus.
+- **Einkaufsliste in WhatsApp teilen:** Einkauf → **„In WhatsApp teilen“** schickt die offene Liste als Nachricht, mit Link zur App. Abgehakt wird in der App, live für euch beide.
+- **Größen:** Fotos werden automatisch verkleinert. PDFs dürfen höchstens ca. 900 KB groß sein, bei größeren einfach einen Screenshot nehmen.
 
 ## Der Haushalt im Überblick
 
