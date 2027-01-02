@@ -274,12 +274,12 @@ function afterLoad(){
 function festschreiben(r,datum){
  const k=S.kunden[r.kunde];const {nr,next}=nrFor(datum);
  put('set',{...S.set,next});
- put('rech',{...r,nr,datum,status:'offen',kSnap:k?snapK(k):r.kSnap,fSnap:seller(),summe:sumPos(r.pos),final:new Date().toISOString()});
+ const lay=(k&&k.layout)||'standard';put('rech',{...r,nr,datum,status:'offen',kSnap:k?snapK(k):r.kSnap,fSnap:seller(),summe:sumPos(r.pos),layout:lay,intro:lay==='gross'?grossIntro(r,k):'',final:new Date().toISOString()});
  return nr;
 }
 function stornieren(r,datum,grund){
  const {nr,next}=nrFor(datum);put('set',{...S.set,next});
- const s={id:uid(),typ:'storno',nr,datum,status:r.bezahltAm?'offen':'ausgeglichen',von:r.von,bis:r.bis,kunde:r.kunde,kSnap:r.kSnap,fSnap:seller(),pos:r.pos.map(p=>({...p,preis:-(+p.preis||0)})),ziel:0,ref:r.id,refNr:r.nr,refDatum:r.datum,notiz:grund||'',src:'app',erstellt:new Date().toISOString(),final:new Date().toISOString()};
+ const s={id:uid(),typ:'storno',nr,datum,status:r.bezahltAm?'offen':'ausgeglichen',von:r.von,bis:r.bis,kunde:r.kunde,kSnap:r.kSnap,fSnap:seller(),pos:r.pos.map(p=>({...p,preis:-(+p.preis||0)})),ziel:0,ref:r.id,refNr:r.nr,refDatum:r.datum,layout:r.layout||'',notiz:grund||'',src:'app',erstellt:new Date().toISOString(),final:new Date().toISOString()};
  s.summe=sumPos(s.pos);put('rech',s);
  put('rech',{...r,status:'storniert',stornoId:s.id});
  (r.termine||[]).forEach(id=>{const t=S.termine[id];if(t&&t.rech===r.id)put('termine',{...t,rech:null})});
@@ -509,8 +509,83 @@ function rechEdit(r){
 }
 
 /* ---------- PDF ---------- */
+/* ---------- Rechnungslayout „Großdruck“ (gut lesbar) ---------- */
+function grossIntro(r,k){
+ const texts=[...new Set((r.pos||[]).map(p=>String(p.text||'').split(' – ')[0].trim()).filter(Boolean))];
+ const base=(k&&k.rtext)||texts.slice(0,3).join(' / ')||'Leistungen';
+ let zr='';
+ if(r.von&&r.bis){const ym=r.von.slice(0,7);if(r.von===ym+'-01'&&r.bis===lastDay(ym))zr=' im '+ymName(ym);else if(r.von===r.bis)zr=' am '+fd(r.von);else zr=' vom '+fd(r.von)+' bis '+fd(r.bis)}
+ return base+zr+'.';
+}
+function pdfGross(r){
+ const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});
+ const f=r.fSnap||seller(),k=r.kSnap||snapK(S.kunden[r.kunde]),kd=S.kunden[r.kunde];
+ const storno=r.typ==='storno',titel=(storno?'Stornorechnung ':'Rechnung ')+(r.nr||'(Entwurf)');
+ const R_=190,L_=20;
+ // Absender
+ d.setTextColor(20);d.setFont('helvetica','bold');d.setFontSize(12);d.text(f.firma||f.inhaber||'',R_,19,{align:'right'});
+ d.setFont('helvetica','normal');d.setFontSize(9.5);
+ [f.firma&&f.inhaber?f.inhaber:'',[f.strasse,(f.plz+' '+f.ort).trim()].filter(Boolean).join(' · '),f.tel?'Telefon: '+f.tel:'',f.email?'E-Mail: '+f.email:'',f.stnr?'Steuernummer: '+f.stnr:'',f.ustid?'USt-IdNr.: '+f.ustid:''].filter(Boolean).forEach((l,i)=>d.text(l,R_,26+i*6,{align:'right'}));
+ // Empfänger + Rechnungsdaten
+ d.setFontSize(8.5);d.setTextColor(70);d.text('Rechnung an:',L_,58);d.setTextColor(20);
+ d.setFontSize(12.5);[k.name,k.zusatz,k.strasse,(k.plz+' '+k.ort).trim()].filter(Boolean).forEach((l,i)=>d.text(l,L_,66+i*7.5));
+ const info=[[storno?'Storno Nr.:':'Rechnung Nr.:',r.nr||'ENTWURF'],['Rechnungsdatum:',fd(r.datum)],storno?['Zur Rechnung:',r.refNr||'']:['Fällig am:',r.status==='bezahlt'?'bezahlt':fd(faellig(r))],['Kundennr.:',k.nr||'']].filter(x=>x[1]);
+ info.forEach((x,i)=>{d.setFont('helvetica','normal');d.text(x[0],106,66+i*7.5);d.setFont('helvetica','bold');d.text(String(x[1]),R_,66+i*7.5,{align:'right'})});
+ // Titel + Einleitung
+ d.setFont('helvetica','bold');d.setFontSize(21);d.text(titel,L_,111);
+ d.setFont('helvetica','normal');d.setFontSize(12.5);
+ const intro=[storno?'Storno zur Rechnung Nr. '+r.refNr+' vom '+fd(r.refDatum)+'.'+(r.notiz?' Grund: '+r.notiz:''):(r.intro||grossIntro(r,kd)),(r.pos||[]).length?((r.pos.length>1?'Die einzelnen Termine stehen':'Die Einzelheiten stehen')+' auf Seite 2.'):''];
+ if(!storno&&r.notiz)intro.push(r.notiz);
+ let y=122;intro.filter(Boolean).forEach(t=>{const w=d.splitTextToSize(t,170);d.text(w,L_,y);y+=w.length*6.2});
+ // Zahlkasten
+ const by=Math.max(y+6,143);
+ let lab,amt;
+ if(storno){lab=r.status==='ausgeglichen'?'Nichts zu zahlen':'Wird erstattet:';amt=Math.abs(r.summe)}
+ else if(r.status==='bezahlt'){lab='Bezahlt am '+fd(r.bezahltAm)+':';amt=r.summe}
+ else{lab='Zu zahlen bis '+fd(faellig(r))+':';amt=r.summe}
+ d.setFillColor(255,243,176);d.setDrawColor(40);d.setLineWidth(.6);d.rect(18,by,174,24,'FD');
+ d.setFontSize(14);d.setFont('helvetica','bold');d.text(lab,24,by+14.5);
+ if(!(storno&&r.status==='ausgeglichen')){d.setFontSize(23);d.text(num(amt)+' €',R_-4,by+15.5,{align:'right'})}
+ // Bankverbindung
+ let yy=by+38;
+ if(!storno&&r.status!=='bezahlt'){
+  d.setFontSize(13.5);d.text('Bankverbindung',L_,yy);d.setLineWidth(.4);d.line(L_,yy+2.5,R_,yy+2.5);yy+=10;
+  d.setFont('helvetica','normal');d.setFontSize(10.5);
+  [['Kontoinhaber:',f.inhaber],['IBAN:',f.iban],['BIC:',f.bic],['Bank:',f.bank],['Verwendungszweck:','Rechnung '+(r.nr||'')+(k.nr?', Kundennr. '+k.nr:'')]].filter(x=>x[1]).forEach(x=>{d.text(x[0],L_,yy);d.text(String(x[1]),64,yy);yy+=6.8});
+  yy+=6;
+ }
+ d.setFont('helvetica','normal');d.setFontSize(10.5);
+ const hw=d.splitTextToSize(f.hinweis||DEF.hinweis,150);d.text(hw,L_,Math.max(yy,232));
+ // Seite 2: Einzelne Leistungen
+ if((r.pos||[]).length){
+  d.addPage();d.setTextColor(20);d.setFont('helvetica','bold');d.setFontSize(17);d.text('Einzelne Leistungen',L_,24);
+  d.autoTable({startY:31,head:[['Datum','Leistung','Menge','Preis €','Betrag €']],
+   body:r.pos.map(p=>[fd(p.datum),p.text,String(p.menge).replace('.',',')+(p.einheit?' '+p.einheit:''),num(p.preis),num(r2(p.menge*p.preis))]),
+   theme:'plain',styles:{font:'helvetica',fontSize:11.5,cellPadding:{top:2.6,bottom:2.6,left:2,right:2},textColor:20,valign:'middle'},
+   headStyles:{fontStyle:'bold',fontSize:10.5},alternateRowStyles:{fillColor:[236,236,236]},
+   columnStyles:{0:{cellWidth:29},2:{cellWidth:27},3:{cellWidth:22,halign:'right'},4:{cellWidth:25,halign:'right',fontStyle:'bold'}},
+   didParseCell:c=>{if(c.section==='head'&&c.column.index>=3)c.cell.styles.halign='right'},
+   margin:{left:L_,right:20,top:22,bottom:26}});
+  let ty=d.lastAutoTable.finalY+3;if(ty>235){d.addPage();ty=30}
+  d.setLineWidth(.4);d.setDrawColor(40);d.line(L_,ty,R_,ty);ty+=8;
+  const paid=r.status==='bezahlt'&&!storno?r.summe:0;
+  d.setFont('helvetica','normal');d.setFontSize(11.5);
+  [['Zwischensumme ohne USt.',num(r.summe)],['USt. 0 %',num(0)],['Bezahlt',num(paid)]].forEach(x=>{d.text(x[0],100,ty);d.text(x[1],R_,ty,{align:'right'});ty+=6.5});
+  d.line(100,ty-2,R_,ty-2);ty+=6;
+  d.setFont('helvetica','bold');d.setFontSize(15);d.text(storno?'Erstattung (EUR)':'Zu zahlen (EUR)',100,ty);d.text(num(storno?Math.abs(r.summe):r2(r.summe-paid)),R_,ty,{align:'right'});
+ }
+ // Fußzeile + Entwurf
+ const n=d.getNumberOfPages();
+ for(let i=1;i<=n;i++){d.setPage(i);
+  if(r.status==='entwurf'){d.setTextColor(225);d.setFont('helvetica','bold');d.setFontSize(70);d.text('ENTWURF',105,170,{align:'center',angle:30})}
+  d.setTextColor(40);d.setDrawColor(40);d.setLineWidth(.3);d.line(L_,278,R_,278);d.setFont('helvetica','normal');d.setFontSize(10);
+  d.text(titel+' – Seite '+i+' von '+n,105,284,{align:'center'});
+ }
+ return d;
+}
 function pdfRech(r){
  if(!window.jspdf)throw new Error('PDF-Bibliothek nicht geladen – bitte Seite neu öffnen.');
+ if((r.layout||(S.kunden[r.kunde]||{}).layout)==='gross')return pdfGross(r);
  const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});
  const f=r.fSnap||seller(),k=r.kSnap||snapK(S.kunden[r.kunde]);const du=f.anrede==='du';
  const nm=f.firma||f.inhaber;
@@ -615,7 +690,7 @@ V.kunden=()=>{
  let h='<section><div class="head"><div><h2>Kunden</h2><p class="mut" style="margin:6px 0 0">Die Rechnungsadresse eines Kunden steht auf allen Rechnungen zu seinen Terminen.</p></div><div class="row">'+(Object.values(S.rech).some(r=>!S.kunden[r.kunde]&&r.kSnap&&r.kSnap.name)?'<button class="btn" data-a="kFromRech">Kunden aus Rechnungen erstellen</button>':'')+'<button class="btn p" data-a="kNew">+ Kunde</button></div></div>';
  h+='<input id="kq" placeholder="Suchen nach Name, Ort, E-Mail" value="'+esc(UI.kq)+'" aria-label="Kunden suchen" style="margin-bottom:12px;max-width:420px">';
  if(!L.length)return h+'<div class="empty">Noch keine Kunden. Lege einen an oder importiere deine Kundenliste aus SumUp.</div></section>';
- h+='<table class="stack"><thead><tr><th>Nr.</th><th>Name</th><th>Rechnungsadresse</th><th>Kontakt</th><th class="n">Offen</th><th></th></tr></thead><tbody>'+L.map(k=>{const off=R.filter(r=>r.kunde===k.id&&r.status==='offen'&&r.typ!=='storno').reduce((a,r)=>a+r.summe,0);return '<tr><td>'+esc(k.nr)+'</td><td><b>'+esc(k.name)+'</b>'+(k.nachfragen?' <span class="chip acc">nach Aufwand</span>':'')+(k.zusatz?'<div class="mut">'+esc(k.zusatz)+'</div>':'')+'</td><td>'+esc([k.strasse,(k.plz+' '+k.ort).trim()].filter(Boolean).join(', '))+((!k.strasse||!k.plz||!k.ort)?' <span class="chip warn">unvollständig</span>':'')+'</td><td>'+esc([k.email,k.tel].filter(Boolean).join(' · '))+'</td><td class="n">'+(off?fe(off):'')+'</td><td><button class="btn s" data-a="kEdit" data-id="'+k.id+'">bearbeiten</button></td></tr>'}).join('')+'</tbody></table>';
+ h+='<table class="stack"><thead><tr><th>Nr.</th><th>Name</th><th>Rechnungsadresse</th><th>Kontakt</th><th class="n">Offen</th><th></th></tr></thead><tbody>'+L.map(k=>{const off=R.filter(r=>r.kunde===k.id&&r.status==='offen'&&r.typ!=='storno').reduce((a,r)=>a+r.summe,0);return '<tr><td>'+esc(k.nr)+'</td><td><b>'+esc(k.name)+'</b>'+(k.nachfragen?' <span class="chip acc">nach Aufwand</span>':'')+(k.layout==='gross'?' <span class="chip">Großdruck</span>':'')+(k.zusatz?'<div class="mut">'+esc(k.zusatz)+'</div>':'')+'</td><td>'+esc([k.strasse,(k.plz+' '+k.ort).trim()].filter(Boolean).join(', '))+((!k.strasse||!k.plz||!k.ort)?' <span class="chip warn">unvollständig</span>':'')+'</td><td>'+esc([k.email,k.tel].filter(Boolean).join(' · '))+'</td><td class="n">'+(off?fe(off):'')+'</td><td><button class="btn s" data-a="kEdit" data-id="'+k.id+'">bearbeiten</button></td></tr>'}).join('')+'</tbody></table>';
  return h+'</section>';
 };
 function kundenAusRechnungen(){
@@ -633,10 +708,10 @@ function kundenAusRechnungen(){
 }
 function kundeDlg(k){
  const isNew=!k;k=k||{id:uid(),nr:String(S.set.kuNext||1),name:'',zusatz:'',strasse:'',plz:'',ort:'',email:'',tel:'',notiz:''};
- const b='<div class="fg">'+inp('name','Name / Firma (Rechnungsempfänger)',k.name,'text',{w:1})+inp('zusatz','Zusatz, z. B. z. Hd. oder Teilnehmer',k.zusatz,'text',{w:1})+inp('strasse','Straße und Hausnummer',k.strasse,'text',{w:1})+inp('plz','PLZ',k.plz)+inp('ort','Ort',k.ort)+inp('email','E-Mail',k.email,'email')+inp('tel','Telefon',k.tel,'tel')+inp('nr','Kundennummer',k.nr)+'<label class="w" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="nachfragen" '+(k.nachfragen?'checked':'')+' style="width:22px;min-height:22px"> Nach Aufwand abrechnen: nach jedem Termin die Menge nachfragen</label>'+inp('einheit','Einheit dafür',k.einheit||'Std.')+inp('preis','Preis je Einheit €',k.preis?String(k.preis).replace('.',','):'','text',{a:'inputmode="decimal"'})+'<label class="w">Notiz<textarea name="notiz">'+esc(k.notiz)+'</textarea></label></div>';
- const A=[{l:'Speichern',c:'p',fn:ov=>{const n=fv(ov,'name');if(!n)throw new Error('Bitte einen Namen eingeben.');if(isNew)put('set',{...S.set,kuNext:(+S.set.kuNext||1)+1});put('kunden',{...k,name:n,zusatz:fv(ov,'zusatz'),strasse:fv(ov,'strasse'),plz:fv(ov,'plz'),ort:fv(ov,'ort'),email:fv(ov,'email'),tel:fv(ov,'tel'),nr:fv(ov,'nr'),notiz:fv(ov,'notiz'),nachfragen:ov.querySelector('[name=nachfragen]').checked,einheit:fv(ov,'einheit'),preis:pnum(fv(ov,'preis'))});soft()}}];
+ const b='<div class="fg">'+inp('name','Name / Firma (Rechnungsempfänger)',k.name,'text',{w:1})+inp('zusatz','Zusatz, z. B. z. Hd. oder Teilnehmer',k.zusatz,'text',{w:1})+inp('strasse','Straße und Hausnummer',k.strasse,'text',{w:1})+inp('plz','PLZ',k.plz)+inp('ort','Ort',k.ort)+inp('email','E-Mail',k.email,'email')+inp('tel','Telefon',k.tel,'tel')+inp('nr','Kundennummer',k.nr)+sel('layout','Rechnungslayout',[['standard','Standard'],['gross','Großdruck – gut lesbar (z. B. für sehbehinderte Kunden)']],k.layout||'standard',true)+'<label class="w" id="rtextl"'+(k.layout==='gross'?'':' hidden')+'>Leistungsbeschreibung auf Seite 1 (optional, z. B. „Beritt – Arbeiten / Trainieren eines Pferdes“)<input name="rtext" value="'+esc(k.rtext||'')+'"></label><label class="w" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="nachfragen" '+(k.nachfragen?'checked':'')+' style="width:22px;min-height:22px"> Nach Aufwand abrechnen: nach jedem Termin die Menge nachfragen</label>'+inp('einheit','Einheit dafür',k.einheit||'Std.')+inp('preis','Preis je Einheit €',k.preis?String(k.preis).replace('.',','):'','text',{a:'inputmode="decimal"'})+'<label class="w">Notiz<textarea name="notiz">'+esc(k.notiz)+'</textarea></label></div>';
+ const A=[{l:'Speichern',c:'p',fn:ov=>{const n=fv(ov,'name');if(!n)throw new Error('Bitte einen Namen eingeben.');if(isNew)put('set',{...S.set,kuNext:(+S.set.kuNext||1)+1});put('kunden',{...k,name:n,zusatz:fv(ov,'zusatz'),strasse:fv(ov,'strasse'),plz:fv(ov,'plz'),ort:fv(ov,'ort'),email:fv(ov,'email'),tel:fv(ov,'tel'),nr:fv(ov,'nr'),notiz:fv(ov,'notiz'),nachfragen:ov.querySelector('[name=nachfragen]').checked,einheit:fv(ov,'einheit'),preis:pnum(fv(ov,'preis')),layout:fv(ov,'layout'),rtext:fv(ov,'rtext')});soft()}}];
  if(!isNew)A.push({l:'Löschen',c:'d',fn:()=>{const used=Object.values(S.rech).some(r=>r.kunde===k.id)||Object.values(S.termine).some(t=>t.kunde===k.id);if(used){toast('Kunde hat Termine oder Rechnungen und kann nicht gelöscht werden.');return false}confirmDlg('Kunde löschen?',k.name,'Löschen',()=>{del('kunden',k.id);soft()})}});
- dlg(isNew?'Neuer Kunde':'Kunde bearbeiten',b,A);
+ const ovk=dlg(isNew?'Neuer Kunde':'Kunde bearbeiten',b,A);ovk.querySelector('[name=layout]').onchange=e=>{ovk.querySelector('#rtextl').hidden=e.target.value!=='gross'};
 }
 
 /* ---------- Ausgaben & weitere Einnahmen ---------- */
@@ -792,7 +867,7 @@ V.einstellungen=()=>{
  h+='</div><h3 style="margin:22px 0 10px">Rechnungen</h3><div class="fg">'+inp('prefix','Nummern-Präfix ({JJJJ} = Jahr)',s.prefix)+inp('next','Nächste laufende Nummer',s.next,'number')+inp('stellen','Stellen (mit Nullen)',s.stellen,'number')+inp('ziel','Zahlungsziel in Tagen',s.ziel,'number')+sel('anrede','Anrede auf der Rechnung',[['Sie','Sie'],['du','du']],s.anrede)+inp('hinweis','Hinweis Kleinunternehmer (Pflicht)',s.hinweis,'text',{w:1})+inp('gruss','Schlusssatz',s.gruss,'text',{w:1})+inp('vorjahr','Umsatz im Vorjahr € (für die 25.000-€-Prüfung)',s.vorjahr,'number')+'</div>';
  h+='<p class="mut">Beispiel nächste Nummer: <b>'+esc(nrFor(today()).nr)+'</b>. Kommst du von SumUp, setze Präfix und Nummer so, dass sie lückenlos an deine letzte SumUp-Rechnung anschließen.</p>';
  h+='<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="auto" '+(s.auto!==false?'checked':'')+' style="width:22px;min-height:22px"> Nach Monatsende automatisch Rechnungsentwürfe aus offenen Terminen erstellen</label>';
- h+='<div class="row" style="margin-top:14px"><button class="btn p" type="submit">Einstellungen speichern</button><button class="btn" type="button" data-a="pdfTest">Musterrechnung als PDF</button></div></form></section>';
+ h+='<div class="row" style="margin-top:14px"><button class="btn p" type="submit">Einstellungen speichern</button><button class="btn" type="button" data-a="pdfTest">Musterrechnung als PDF</button><button class="btn" type="button" data-a="pdfTestG">Muster Großdruck</button></div></form></section>';
  h+='<section><div class="head"><div><h3>Leistungskatalog</h3><p class="mut" style="margin:6px 0 0">Vorlagen mit Preis für schnelles Eintragen von Terminen.</p></div><button class="btn" data-a="lNew">+ Leistung</button></div>';
  h+=ls.length?'<table class="stack"><thead><tr><th>Leistung</th><th>Einheit</th><th class="n">Preis</th><th></th></tr></thead><tbody>'+ls.map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+esc(l.einheit)+'</td><td class="n">'+fe(l.preis)+'</td><td><button class="btn s" data-a="lEdit" data-id="'+l.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Noch keine Leistungen. Beispiel: „Reitunterricht 45 min“, 30 €, je Termin.</div>';
  h+='</section><section><h3 style="margin-bottom:8px">Synchronisieren zwischen PC und Handy</h3>'+syncBox()+'</section><section><h3 style="margin-bottom:8px">Als App und Benachrichtigungen</h3><div class="g2"><div class="zone"><b>Als App installieren</b><p class="mut" style="margin:6px 0">'+(installEvt?'':'PC (Chrome/Edge): Symbol „App installieren“ rechts in der Adressleiste. iPhone (Safari): Teilen → „Zum Home-Bildschirm“. Android (Chrome): Menü → „App installieren“.')+'</p>'+(installEvt?'<button class="btn p" data-a="inst">Jetzt installieren</button>':'')+'</div><div class="zone"><b>Benachrichtigungen nach Terminende</b><p class="mut" style="margin:6px 0">Fragt nach Terminen bei Kunden „nach Aufwand“ die Menge ab – solange die App geöffnet oder im Hintergrund ist. Auf dem iPhone nur, wenn die App auf dem Home-Bildschirm liegt. Zuverlässig auf jedem Handy: die Kalender-Erinnerungen unter Termine.</p>'+(!('Notification' in window)?'<p class="mut" style="margin:0">Dieser Browser unterstützt keine Benachrichtigungen.</p>':notifOn()?'<span class="chip ok">Benachrichtigungen an</span>':Notification.permission==='denied'?'<p class="mut" style="margin:0">Im Browser blockiert – in den Website-Einstellungen erlauben.</p>':'<button class="btn p" data-a="notif">Benachrichtigungen einschalten</button>')+'</div></div>';
@@ -1343,6 +1418,7 @@ document.addEventListener('click',e=>{
   syncNow:()=>{pull().then(ok=>{toast(ok?'Synchronisiert':'Synchronisieren gerade nicht möglich');render()})},
   syncOff:()=>confirmDlg('Sync trennen?','Die Daten bleiben auf diesem Gerät und in der Cloud. Dieses Gerät synchronisiert danach nicht mehr.','Trennen',()=>{if(es){es.close();es=null}cfg=null;try{localStorage.removeItem(CK)}catch(e){}outbox=[];saveOut();syncState='';setInfo();soft()}),
   bak:()=>save('Sicherung Rechnungen '+today()+'.json',JSON.stringify({app:'kg-rechnungen',v:1,erstellt:new Date().toISOString(),...S,haushalt:hid()?{...H,meta:{...H.meta,secret:undefined}}:undefined},null,1)),
+  pdfTestG:()=>{const ym=today().slice(0,7);const r={typ:'rechnung',status:'entwurf',layout:'gross',nr:'',datum:today(),von:ym+'-01',bis:lastDay(ym),kSnap:{name:'Beispiel Kundin',zusatz:'',strasse:'Musterweg 1',plz:'12345',ort:'Musterstadt',nr:'1'},pos:[1,3,5,8].map(d=>({datum:ym+'-'+pad(d),text:'Beritt',menge:1.5,einheit:'Std.',preis:20})),ziel:+S.set.ziel||14,fSnap:seller(),intro:'Beritt – Arbeiten / Trainieren eines Pferdes im '+ymName(ym)+'.'};r.summe=sumPos(r.pos);save('Musterrechnung Grossdruck.pdf',pdfRech(r).output('blob'))},
   pdfTest:()=>{const r={typ:'rechnung',status:'entwurf',nr:'',datum:today(),von:today().slice(0,8)+'01',bis:lastDay(today().slice(0,7)),kSnap:{name:'Beispiel Kundin',zusatz:'',strasse:'Musterweg 1',plz:'12345',ort:'Musterstadt',nr:'1'},pos:[{datum:today(),text:'Reitunterricht 45 min – Pferd Beispiel',menge:1,einheit:'Termin',preis:30}],summe:30,ziel:+S.set.ziel||14,fSnap:seller()};save('Musterrechnung.pdf',pdfRech(r).output('blob'))}
  };
  if(act[a]){if(t.tagName==='A'&&(a==='goab'||a==='rstat')){act[a]();return}e.preventDefault();try{act[a]()}catch(x){toast(x.message||String(x))}}

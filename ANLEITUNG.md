@@ -89,6 +89,10 @@ Für eine neue Version lädst du einfach die neue `index.html` hoch und ersetzt 
 - **Einkaufsliste in WhatsApp teilen:** Einkauf → **„In WhatsApp teilen“** schickt die offene Liste als Nachricht, mit Link zur App. Abgehakt wird in der App, live für euch beide.
 - **Größen:** Fotos werden automatisch verkleinert. PDFs dürfen höchstens ca. 900 KB groß sein, bei größeren einfach einen Screenshot nehmen.
 
+## Rechnungslayout pro Kunde
+
+Unter **Kunden → bearbeiten → Rechnungslayout** wählst du **Standard** oder **Großdruck – gut lesbar**. Großdruck hat große Schrift, den Zahlbetrag im gelben Kasten auf Seite 1 und die einzelnen Termine auf Seite 2. Optional gibst du eine eigene Leistungsbeschreibung für Seite 1 an. Beim Festschreiben merkt sich jede Rechnung ihr Layout, spätere Änderungen am Kunden ändern alte Rechnungen also nicht. Unter Einstellungen gibt es dazu eine **„Muster Großdruck“**-Vorschau.
+
 ## Der Haushalt im Überblick
 
 | Bereich | Was du dort machst |
