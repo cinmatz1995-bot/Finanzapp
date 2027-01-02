@@ -96,7 +96,7 @@ Für eine neue Version lädst du einfach die neue `index.html` hoch und ersetzt 
 | **Einkauf** | Gemeinsame Liste, nach Laden sortiert. Wird live synchronisiert: Was einer einträgt oder abhakt, sieht der andere sofort. |
 | **Aufgaben** | Wiederkehrende Hausarbeiten mit Zuständigkeit. Nach „erledigt“ rutschen sie auf den nächsten Termin. Dazu eine kleine Statistik, wer im Monat wie viel erledigt hat. |
 | **Hausarbeits-Termine** | Feste Zeiten zum gemeinsamen Arbeiten, mit Checkliste. Lassen sich auch in den Handy-Kalender exportieren. |
-| **Gemeinschaftskonto** | Buchungen von Hand eintragen oder als CSV aus dem Online-Banking importieren. Einzahlungen werden Soll gegen Ist je Person gezeigt. Regeln wie „REWE → Lebensmittel“ kategorisieren automatisch. |
+| **Gemeinschaftskonto** | Buchungen von Hand eintragen oder als CSV aus dem Online-Banking importieren. Einzahlungen werden Soll gegen Ist je Person gezeigt. Regeln wie „REWE → Lebensmittel“ kategorisieren automatisch. **Daueraufträge** für eure regelmäßigen Einzahlungen werden am Fälligkeitstag automatisch gebucht. Beim späteren Kontoimport ersetzt die echte Bankbuchung die automatische. |
 | **Budget & Fixkosten** | Monatsbudget je Kategorie, geplant gegen ausgegeben. Verträge mit Zahlungsrhythmus, nächster Fälligkeit und dem Datum, bis wann ihr kündigen müsstet. |
 | **Auslagen** | Wer hat privat für den Haushalt oder für den anderen bezahlt. Die App zeigt, wer wem wie viel schuldet. Mit „Ausgleich erfassen“ seid ihr wieder quitt. |
 | **Sparziele** | Zielbetrag mit Termin. Die App zeigt, wie viel ihr pro Monat zurücklegen müsst. |

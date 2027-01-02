@@ -598,6 +598,7 @@ async function notify(body,tag){
 }
 function tick(){
  if(!loaded)return;updateBadge();
+ if(typeof hasHH==='function'&&hasHH()&&hState==='ok')dauerRun();
  if(hasHH()&&notifOn()){const k=today();dueTasks().filter(t=>myTask(t)&&!notified.has('a'+t.id+k)).slice(0,3).forEach(t=>{notified.add('a'+t.id+k);notify('Heute dran: '+t.titel,'a'+t.id)});Object.values(H.hdates).filter(d=>d.datum===k&&!notified.has('d'+d.id)).forEach(d=>{notified.add('d'+d.id);notify('Heute: '+d.titel+(d.von?' um '+d.von:''),'d'+d.id)});lsSet('kg_notified',JSON.stringify([...notified].slice(-500)))}
  const fresh=pendingAsk().filter(t=>!notified.has(t.id));if(!fresh.length)return;
  fresh.forEach(t=>notified.add(t.id));lsSet('kg_notified',JSON.stringify([...notified].slice(-500)));
@@ -821,7 +822,7 @@ function leistDlg(l){const isNew=!l;l=l||{id:uid(),name:'',preis:'',einheit:'Std
 
 /* ==================== HAUSHALT (gemeinsam mit Partner/in) ==================== */
 const HK='kg_haushalt_v1';
-const HC=['konto','kat','fix','spar','ausl','einkauf','aufg','hdates','regeln'];
+const HC=['konto','kat','fix','spar','ausl','einkauf','aufg','hdates','regeln','dauer'];
 const H={};
 function hReset(){HC.forEach(c=>H[c]={});H.meta={};H.members={};H.people={};H.plan={}}
 hReset();
@@ -851,7 +852,7 @@ const katOpts=()=>[['','– ohne –'],...Object.values(H.kat).sort((a,b)=>a.nam
 async function hPull(){
  if(!hasHH())return false;
  try{const r=await fetch(await absUrl('households/'+hid()));if(r.status===401||r.status===403){hState='kein Zugriff';return false}if(!r.ok)throw new Error('HTTP '+r.status);
-  const j=await r.json();if(!j){hState='fehlt';return false}hReset();Object.keys(j).forEach(k=>H[k]=j[k]);hNorm();hSaveLocal();hState='ok';return true}
+  const j=await r.json();if(!j){hState='fehlt';return false}hReset();Object.keys(j).forEach(k=>H[k]=j[k]);hNorm();hSaveLocal();hState='ok';setTimeout(dauerRun,0);return true}
  catch(e){hState='offline';return false}
 }
 function hSetPath(parts,v){let o=H;for(let i=0;i<parts.length-1;i++){if(!o[parts[i]]||typeof o[parts[i]]!=='object')o[parts[i]]={};o=o[parts[i]]}const k=parts[parts.length-1];if(v===null)delete o[k];else o[k]=v}
@@ -1037,9 +1038,10 @@ V['h-konto']=()=>{
  const ein=L.filter(b=>b.betrag>0).reduce((a,b)=>a+b.betrag,0),aus=L.filter(b=>b.betrag<0).reduce((a,b)=>a-b.betrag,0);
  let h='<section>'+hState_()+hHead('Gemeinschaftskonto','Kontostand laut App: <b>'+fe(kontostand())+'</b>'+(H.plan.startDatum||+H.plan.startSaldo?' (Startsaldo '+fe(H.plan.startSaldo)+(H.plan.startDatum?' am '+fd(H.plan.startDatum):'')+')':' – Startsaldo in den Haushalt-Einstellungen eintragen'),'<button class="btn" data-h="kImp">CSV importieren</button><button class="btn p" data-h="kNew">+ Buchung</button>');
  h+='<div class="row sp" style="margin-bottom:12px"><div class="row"><button class="btn" data-h="hPrev" aria-label="Vormonat">‹</button><b style="min-width:150px;text-align:center">'+ymName(ym)+'</b><button class="btn" data-h="hNext" aria-label="Nächster Monat">›</button></div><span class="mut">Eingang '+fe(ein)+' · Ausgang '+fe(aus)+'</span></div>';
- h+='<div class="grid" style="margin-bottom:16px">'+people().map(u=>{const s=+soll[u]||0,i=einIst(ym,u);return '<div class="zone kpi"><span>Einzahlung '+esc(pn(u))+'</span><b>'+fe(i)+'</b>'+(s?bar(i,s,i<s&&ym<today().slice(0,7))+'<span>Soll '+fe(s)+(i>=s?' – erledigt':'')+'</span>':'<span>Kein Soll festgelegt</span>')+'</div>'}).join('')+'</div>';
+ h+='<div class="grid" style="margin-bottom:16px">'+people().map(u=>{const s=+soll[u]||dauerMonat(u),i=einIst(ym,u);return '<div class="zone kpi"><span>Einzahlung '+esc(pn(u))+'</span><b>'+fe(i)+'</b>'+(s?bar(i,s,i<s&&ym<today().slice(0,7))+'<span>Soll '+fe(s)+(i>=s?' – erledigt':'')+'</span>':'<span>Kein Soll festgelegt</span>')+'</div>'}).join('')+'</div>';
  if(UI.kImp)h+=kImpBox();
- h+=L.length?'<table class="stack"><thead><tr><th>Datum</th><th>Text</th><th>Kategorie</th><th>Person</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+L.map(b=>'<tr><td>'+fd(b.datum)+'</td><td>'+esc(b.text)+(b.partner?'<div class="mut">'+esc(b.partner)+'</div>':'')+(b.belegId?' <button class="btn s" data-h="belegShow" data-b="'+esc(b.belegId)+'">Beleg</button>':'')+'</td><td>'+(b.betrag<0?'<select data-hc="bkat" data-id="'+b.id+'" aria-label="Kategorie" style="min-height:36px;padding:4px 6px">'+katOpts().map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===(b.kat||'')?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>':(b.art==='einzahlung'?'<span class="chip ok">Einzahlung</span>':'<span class="chip">Einnahme</span>'))+'</td><td>'+(b.betrag>0?'<select data-hc="bper" data-id="'+b.id+'" aria-label="Person" style="min-height:36px;padding:4px 6px"><option value="">–</option>'+people().map(u=>'<option value="'+u+'"'+(b.person===u?' selected':'')+'>'+esc(pn(u))+'</option>').join('')+'</select>':'')+'</td><td class="n" style="color:'+(b.betrag<0?'inherit':'var(--ok)')+'">'+fe(b.betrag)+'</td><td><button class="btn s" data-h="kEdit" data-id="'+b.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Keine Buchungen in '+ymName(ym)+'.</div>';
+ h+=L.length?'<table class="stack"><thead><tr><th>Datum</th><th>Text</th><th>Kategorie</th><th>Person</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+L.map(b=>'<tr><td>'+fd(b.datum)+'</td><td>'+esc(b.text)+(b.src==='dauer'?' <span class="chip">Dauerauftrag</span>':'')+(b.partner?'<div class="mut">'+esc(b.partner)+'</div>':'')+(b.belegId?' <button class="btn s" data-h="belegShow" data-b="'+esc(b.belegId)+'">Beleg</button>':'')+'</td><td>'+(b.betrag<0?'<select data-hc="bkat" data-id="'+b.id+'" aria-label="Kategorie" style="min-height:36px;padding:4px 6px">'+katOpts().map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===(b.kat||'')?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>':(b.art==='einzahlung'?'<span class="chip ok">Einzahlung</span>':'<span class="chip">Einnahme</span>'))+'</td><td>'+(b.betrag>0?'<select data-hc="bper" data-id="'+b.id+'" aria-label="Person" style="min-height:36px;padding:4px 6px"><option value="">–</option>'+people().map(u=>'<option value="'+u+'"'+(b.person===u?' selected':'')+'>'+esc(pn(u))+'</option>').join('')+'</select>':'')+'</td><td class="n" style="color:'+(b.betrag<0?'inherit':'var(--ok)')+'">'+fe(b.betrag)+'</td><td><button class="btn s" data-h="kEdit" data-id="'+b.id+'">bearbeiten</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Keine Buchungen in '+ymName(ym)+'.</div>';
+ h+=dauerBox();
  return h+'</section>';
 };
 function kDlg(b){
@@ -1067,10 +1069,53 @@ function applyRules(b){
  return b;
 }
 function kImport(){
- const st=UI.kImp,data=st.rows.slice(st.hi+1),ex=new Set(Object.values(H.konto).map(b=>b.ext).filter(Boolean));let n=0,s=0;
+ const st=UI.kImp,data=st.rows.slice(st.hi+1),ex=new Set(Object.values(H.konto).map(b=>b.ext).filter(Boolean));let n=0,s=0,rep=0;
  data.forEach(r=>{const x=kRow(r,st.map);if(!x.datum||!x.betrag){s++;return}const ext=x.datum+'|'+x.betrag+'|'+(x.text+x.partner).slice(0,60);if(ex.has(ext)){s++;return}ex.add(ext);
-  hPut('konto',applyRules({id:uid(),...x,art:x.betrag>0?'einnahme':'ausgabe',kat:'',person:'',src:'csv',ext}));n++});
- UI.kImp=null;toast(n+' Buchungen importiert'+(s?', '+s+' übersprungen':''));hSoft();
+  if(x.betrag>0){const m=Object.values(H.konto).find(b=>b.src==='dauer'&&Math.abs(b.betrag-x.betrag)<0.005&&Math.abs((pd(b.datum)-pd(x.datum))/864e5)<=6);if(m){hDel('konto',m.id);x.person=m.person;rep++}}
+  hPut('konto',applyRules({id:uid(),...x,art:x.betrag>0?(x.person?'einzahlung':'einnahme'):'ausgabe',kat:'',person:x.person||'',src:'csv',ext}));n++});
+ UI.kImp=null;toast(n+' Buchungen importiert'+(s?', '+s+' übersprungen':'')+(rep?', '+rep+' Daueraufträge durch die Bankbuchung ersetzt':''));hSoft();
+}
+
+/* ---------- Daueraufträge (regelmäßige Einzahlungen) ---------- */
+const dauerMonat=u=>r2(Object.values(H.dauer).filter(d=>d.person===u&&(!d.ende||d.ende>=today())).reduce((s,d)=>s+(+d.betrag||0)/(+d.intervall||1),0));
+function dauerTermine(d,bis){
+ const out=[];if(!d.start||!(+d.betrag))return out;const tag=Math.min(28,Math.max(1,+d.tag||1));
+ let y=+d.start.slice(0,4),m=+d.start.slice(5,7),n=0;
+ while(n++<600){const ld=new Date(y,m,0).getDate(),ds=y+'-'+pad(m)+'-'+pad(Math.min(tag,ld));
+  if(ds>bis||(d.ende&&ds>d.ende))break;
+  if(ds>=d.start&&(!d.letzte||ds>d.letzte))out.push(ds);
+  m+=+d.intervall||1;while(m>12){m-=12;y++}}
+ return out;
+}
+const dauerNext=d=>{const L=dauerTermine(d,addD(today(),800));return L.find(x=>x>today())||L[0]||''};
+let dauerBusy=false;
+function dauerRun(){
+ if(dauerBusy||!hasHH())return;dauerBusy=true;let n=0;
+ try{Object.values(H.dauer).forEach(d=>{const due=dauerTermine(d,today());if(!due.length)return;
+  due.forEach(ds=>{const id='dau-'+d.id+'-'+ds;if(!H.konto[id]){hPut('konto',{id,datum:ds,betrag:r2(+d.betrag),art:'einzahlung',text:d.text||'Einzahlung',partner:'',kat:'',person:d.person,src:'dauer',dauer:d.id});n++}});
+  hPut('dauer',{...d,letzte:due[due.length-1]})});}
+ finally{dauerBusy=false}
+ if(n){toast(n+' regelmäßige Einzahlung'+(n>1?'en':'')+' gebucht');hSoft()}
+}
+function dauerBox(){
+ const L=Object.values(H.dauer).sort((a,b)=>pn(a.person).localeCompare(pn(b.person)));
+ let h='<section>'+hHead('Regelmäßige Einzahlungen','Daueraufträge von euch aufs Gemeinschaftskonto. Die App bucht sie am Fälligkeitstag automatisch. Beim Kontoimport ersetzt die echte Bankbuchung die automatische.','<button class="btn p" data-h="dauerNew">+ Dauerauftrag</button>');
+ h+=L.length?'<table class="stack"><thead><tr><th>Wer</th><th>Wofür</th><th>Rhythmus</th><th>Nächste</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+L.map(d=>{const nx=dauerNext(d),aus=d.ende&&d.ende<today();return '<tr><td><b>'+esc(pn(d.person))+'</b></td><td>'+esc(d.text||'Einzahlung')+'</td><td>'+esc((IV.find(i=>i[0]===+d.intervall)||IV[0])[1])+' zum '+(+d.tag||1)+'.'+(d.ende?' bis '+fd(d.ende):'')+'</td><td>'+(aus?'<span class="chip">beendet</span>':nx?fd(nx):'–')+'</td><td class="n">'+fe(d.betrag)+'</td><td><button class="btn s" data-h="dauerEdit" data-id="'+d.id+'">bearbeiten</button></td></tr>'}).join('')+'</tbody></table>':'<div class="empty">Noch keine Daueraufträge – z. B. „Lothar, 600 € monatlich zum 1.“</div>';
+ return h+'</section>';
+}
+function dauerDlg(d){
+ const isNew=!d;const nm=ymAdd(today().slice(0,7),1)+'-01';
+ d=d||{id:uid(),person:me(),betrag:'',intervall:1,tag:1,start:nm,ende:'',text:'Haushaltsgeld',letzte:''};
+ const A=[{l:'Speichern',c:'p',fn:ov=>{
+  const v=Math.abs(pnum(fv(ov,'betrag')));if(!v)throw new Error('Bitte einen Betrag eingeben.');
+  const tag=Math.min(28,Math.max(1,parseInt(fv(ov,'tag'))||1)),start=fv(ov,'start')||today();
+  const o={...d,person:fv(ov,'person'),betrag:v,intervall:+fv(ov,'intervall'),tag,start,ende:fv(ov,'ende'),text:fv(ov,'text')||'Einzahlung'};
+  if(isNew)o.letzte=ov.querySelector('[name=vergangen]').checked?'':addD(today(),-1);
+  if(!isNew&&(o.start!==d.start||o.tag!==d.tag||o.intervall!==d.intervall)&&o.start>(d.letzte||''))o.letzte=d.letzte;
+  hPut('dauer',o);dauerRun();hSoft();
+ }}];
+ if(!isNew)A.push({l:'Löschen',c:'d',fn:()=>{confirmDlg('Dauerauftrag löschen?','Bereits gebuchte Einzahlungen bleiben im Konto stehen.','Löschen',()=>{hDel('dauer',d.id);hSoft()})}});
+ const ov=dlg(isNew?'Neuer Dauerauftrag':'Dauerauftrag bearbeiten','<div class="fg">'+sel('person','Wer zahlt ein',people().map(u=>[u,pn(u)]),d.person)+inp('betrag','Betrag €',d.betrag===''?'':String(d.betrag).replace('.',','),'text',{a:'inputmode="decimal"'})+sel('intervall','Rhythmus',IV,d.intervall)+inp('tag','Am wievielten des Monats (1–28)',d.tag,'number')+inp('start','Ab',d.start,'date')+inp('ende','Bis (optional)',d.ende,'date')+inp('text','Verwendungszweck',d.text,'text',{w:1})+(isNew?'<label class="w" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="vergangen" style="width:22px;min-height:22px"> Auch Termine zwischen „Ab“ und heute nachtragen</label>':'')+'</div><p class="mut">Ohne den Haken werden nur künftige Termine gebucht. Die monatliche Summe gilt automatisch als Soll, solange in den Haushalt-Einstellungen kein eigenes Soll eingetragen ist.</p>',A);
 }
 
 /* ---------- Budget & Fixkosten ---------- */
@@ -1237,6 +1282,7 @@ document.addEventListener('click',e=>{
   aufgNew:()=>aufgDlg(null),aufgEdit:()=>aufgDlg(H.aufg[id]),aufgDone:()=>aufgDone(H.aufg[id]),aufgDel:()=>{hDel('aufg',id);hSoft()},
   dNew:()=>dDlg(null),dEdit:()=>dDlg(H.hdates[id]),dIcs:dIcs,
   dTog:()=>{const d=H.hdates[id];if(!d)return;const L=(d.liste||[]).map((x,i)=>i===+t.dataset.i?{...x,ok:!x.ok}:x);hPut('hdates',{...d,liste:L});setTimeout(()=>hSoft(),0)},
+  dauerNew:()=>dauerDlg(null),dauerEdit:()=>dauerDlg(H.dauer[id]),
   kNew:()=>kDlg(null),kEdit:()=>kDlg(H.konto[id]),kImp:()=>{UI.kImp={};render()},kImpClose:()=>{UI.kImp=null;render()},kImpGo:()=>confirmDlg('Import starten?','Doppelte Buchungen werden übersprungen.','Importieren',kImport),
   hPrev:()=>{UI.hYM=ymAdd(UI.hYM||today().slice(0,7),-1);render()},hNext:()=>{UI.hYM=ymAdd(UI.hYM||today().slice(0,7),1);render()},
   katNew:()=>katDlg(null),katEdit:()=>katDlg(H.kat[id]),fixNew:()=>fixDlg2(null),fixEdit:()=>fixDlg2(H.fix[id]),
